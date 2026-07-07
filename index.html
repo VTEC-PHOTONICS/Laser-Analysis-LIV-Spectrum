@@ -1,0 +1,1680 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Laser Characterization Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.27.0/plotly.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gif.js/0.2.0/gif.js"></script>
+<style>
+  :root{
+    --bg: #0b0e14;
+    --panel: #11151d;
+    --panel2: #161b26;
+    --border: #232838;
+    --text: #e8ecf1;
+    --muted: #7c8496;
+    --cyan: #22d3ee;
+    --violet: #a78bfa;
+    --amber: #fb923c;
+    --red: #ff5566;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;height:100%;background:var(--bg);color:var(--text);
+    font-family:'IBM Plex Sans',sans-serif;}
+  .app{display:grid;grid-template-columns:300px 1fr;height:100vh;}
+  @media (max-width:820px){ .app{grid-template-columns:1fr;grid-template-rows:auto 1fr;height:auto;} }
+
+  /* ---- Sidebar ---- */
+  .sidebar{background:var(--panel);border-right:1px solid var(--border);
+    display:flex;flex-direction:column;overflow-y:auto;}
+  .brand{padding:20px 18px 14px;border-bottom:1px solid var(--border);}
+  .brand .eyebrow{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.12em;
+    color:var(--cyan);text-transform:uppercase;}
+  .brand h1{font-size:18px;margin:4px 0 2px;font-weight:600;}
+  .brand p{font-size:12.5px;color:var(--muted);margin:0;}
+
+  .upload-block{padding:16px 18px;border-bottom:1px solid var(--border);}
+  .upload-btn{display:block;width:100%;text-align:center;padding:11px 10px;
+    background:linear-gradient(135deg,var(--cyan),var(--violet));color:#0b0e14;
+    font-weight:600;font-size:13.5px;border-radius:8px;cursor:pointer;border:none;
+    transition:opacity .15s;}
+  .upload-btn:hover{opacity:.88;}
+  #folderInput{display:none;}
+  .status{margin-top:10px;font-size:12px;color:var(--muted);font-family:'IBM Plex Mono',monospace;
+    line-height:1.5;min-height:16px;}
+
+  .chip-list{padding:8px 10px;flex:1;overflow-y:auto;}
+  .chip-list-title{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);
+    padding:8px 8px 6px;}
+  .chip-item{padding:10px 10px;border-radius:7px;cursor:pointer;font-size:13.5px;
+    color:var(--text);border:1px solid transparent;margin-bottom:3px;}
+  .chip-item:hover{background:var(--panel2);}
+  .chip-item.active{background:rgba(34,211,238,0.10);border-color:rgba(34,211,238,0.35);color:var(--cyan);}
+  .empty-note{color:var(--muted);font-size:12.5px;padding:14px 8px;line-height:1.5;}
+
+  .dataset-select{margin:0 10px 10px;}
+  .dataset-select select{width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--border);
+    border-radius:6px;padding:7px 8px;font-size:12.5px;font-family:'IBM Plex Mono',monospace;}
+
+  .stats{padding:12px 18px 20px;border-top:1px solid var(--border);font-family:'IBM Plex Mono',monospace;
+    font-size:12px;color:var(--muted);}
+  .stats b{color:var(--text);}
+  .stats .row{display:flex;justify-content:space-between;padding:3px 0;}
+  .anomaly-tag{display:inline-block;background:rgba(255,85,102,0.15);color:var(--red);
+    border:1px solid rgba(255,85,102,0.4);border-radius:4px;padding:1px 6px;font-size:11px;margin:2px 3px 0 0;}
+  .csv-btn{margin-top:10px;width:100%;padding:8px;background:var(--panel2);border:1px solid var(--border);
+    color:var(--text);border-radius:6px;cursor:pointer;font-size:12px;font-family:'IBM Plex Sans',sans-serif;}
+  .csv-btn:hover{border-color:var(--cyan);color:var(--cyan);}
+
+  /* ---- Main ---- */
+  .main{display:flex;flex-direction:column;min-width:0;}
+  .tabs{display:flex;gap:4px;padding:14px 20px 0;border-bottom:1px solid var(--border);background:var(--panel);}
+  .tab{padding:10px 16px;font-size:13.5px;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;
+    font-weight:500;}
+  .tab:hover{color:var(--text);}
+  .tab.active{color:var(--cyan);border-bottom-color:var(--cyan);}
+
+  .tab-content{display:none;flex:1;padding:18px 22px;overflow:auto;}
+  .tab-content.active{display:flex;flex-direction:column;gap:12px;}
+
+  .placeholder{margin:auto;text-align:center;color:var(--muted);max-width:420px;}
+  .placeholder h3{color:var(--text);font-weight:600;margin-bottom:8px;}
+
+  .controls{display:flex;flex-wrap:wrap;align-items:center;gap:14px;background:var(--panel);
+    border:1px solid var(--border);border-radius:10px;padding:12px 16px;}
+  .ctrl-group{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);}
+  .ctrl-group label{white-space:nowrap;}
+  input[type=range]{accent-color:var(--cyan);}
+  input[type=number]{width:80px;background:var(--panel2);border:1px solid var(--border);color:var(--text);
+    border-radius:5px;padding:5px 7px;font-family:'IBM Plex Mono',monospace;font-size:12.5px;}
+  .btn{padding:8px 14px;background:var(--panel2);border:1px solid var(--border);color:var(--text);
+    border-radius:7px;cursor:pointer;font-size:13px;font-weight:500;}
+  .btn:hover{border-color:var(--cyan);color:var(--cyan);}
+  .btn.primary{background:linear-gradient(135deg,var(--cyan),var(--violet));color:#0b0e14;border:none;font-weight:600;}
+  .btn.primary:hover{opacity:.88;color:#0b0e14;}
+  .btn:disabled{opacity:.5;cursor:not-allowed;}
+
+  .plotbox{flex:1;background:var(--panel);border:1px solid var(--border);border-radius:10px;
+    padding:8px;min-height:460px;}
+  .plotdiv{width:100%;height:100%;min-height:450px;}
+
+  .liv-header{display:flex;align-items:baseline;justify-content:space-between;padding:2px 4px;}
+  .liv-header h4{margin:0;font-size:13.5px;font-weight:600;color:var(--text);}
+  .liv-sub{font-size:12px;color:var(--muted);font-family:'IBM Plex Mono',monospace;}
+  .liv-box{min-height:400px;}
+  .liv-box .plotdiv{min-height:390px;}
+  .liv-empty{margin:auto;color:var(--muted);font-size:12.5px;text-align:center;padding:20px;}
+
+  .anim-label{font-family:'IBM Plex Mono',monospace;font-size:13px;color:var(--cyan);min-width:170px;}
+  .banner{display:none;background:rgba(255,85,102,0.12);border:1px solid rgba(255,85,102,0.4);
+    color:var(--red);padding:8px 14px;border-radius:8px;font-size:13px;font-weight:600;}
+
+  ::-webkit-scrollbar{width:10px;height:10px;}
+  ::-webkit-scrollbar-thumb{background:#232838;border-radius:6px;}
+  ::-webkit-scrollbar-track{background:transparent;}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="brand">
+      <div class="eyebrow">OSA + LIV · multi-chip</div>
+      <h1>Laser Characterization Dashboard</h1>
+      <p>Load a folder of per-chip OSA sweeps and LIV runs to explore spectral and electro-optic behavior interactively.</p>
+    </div>
+
+    <div class="upload-block">
+      <label class="upload-btn" for="folderInput">Select data folder</label>
+      <input type="file" id="folderInput" webkitdirectory directory multiple>
+      <div class="status" id="statusEl">No folder loaded yet.</div>
+    </div>
+
+    <div class="chip-select-wrap" id="chipSelectWrap" style="padding:10px 18px; display:none;">
+      <label for="chipSelect" style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:6px;">Select Chip</label>
+      <select id="chipSelect" style="width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:7px 8px;font-size:12.5px;font-family:'IBM Plex Mono',monospace;"></select>
+    </div>
+
+    <div class="dataset-select" id="datasetSelectWrap" style="display:none;">
+      <select id="datasetSelect"></select>
+    </div>
+
+    <div class="stats" id="statsPanel" style="display:none;">
+      <div class="row"><span>File</span><b id="statFile">—</b></div>
+      <div class="row"><span>Currents</span><b id="statCurrents">—</b></div>
+      <div class="row"><span>Range</span><b id="statRange">—</b></div>
+      <div class="row"><span>Temp</span><b id="statTemp">—</b></div>
+      <div style="margin-top:8px;">
+        <span>Flagged mode-hop / phase-slip currents:</span>
+        <div id="anomalyTags" style="margin-top:5px;"></div>
+      </div>
+      <button class="csv-btn" id="csvBtn">Download peak data (CSV)</button>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+    <div class="tabs">
+      <div class="tab active" data-tab="superimposed">Superimposed spectra</div>
+      <div class="tab" data-tab="animation">Animation</div>
+      <div class="tab" data-tab="waterfall">Waterfall</div>
+      <div class="tab" data-tab="trends">Peak trends</div>
+      <div class="tab" data-tab="gain">Gain curve</div>
+    </div>
+
+    <!-- SUPERIMPOSED -->
+    <div class="tab-content active" id="tab-superimposed">
+      <div class="placeholder" id="ph-superimposed">
+        <h3>No dataset selected</h3>
+        <p>Upload a folder on the left, then pick a chip to see every current's spectrum overlaid on one plot, colored by drive current, with LIV curves from all runs below. Click a legend entry to toggle that current's spectrum.</p>
+      </div>
+      <div id="content-superimposed" style="display:none;flex-direction:column;gap:12px;flex:1;">
+        <div class="controls">
+          <div class="ctrl-group">
+            <label>Current range (mA)</label>
+            <input type="number" id="supMin" step="1">
+            <span>to</span>
+            <input type="number" id="supMax" step="1">
+            <button class="btn" id="supApply">Apply</button>
+          </div>
+          <div class="ctrl-group">
+            <button class="btn" id="supAll">Show all</button>
+          </div>
+        </div>
+        <div class="plotbox"><div class="plotdiv" id="supPlot"></div></div>
+        <div class="liv-header">
+          <h4>LIV — all runs</h4>
+          <span class="liv-sub" id="livRunInfo">—</span>
+        </div>
+        <div class="plotbox liv-box" id="livBox"><div class="plotdiv" id="livPlot"></div></div>
+      </div>
+    </div>
+
+    <!-- ANIMATION -->
+    <div class="tab-content" id="tab-animation">
+      <div class="placeholder" id="ph-animation">
+        <h3>No dataset selected</h3>
+        <p>Once a chip is loaded, play through its spectrum current-by-current with adjustable speed, and export the whole sweep as a GIF.</p>
+      </div>
+      <div id="content-animation" style="display:none;flex-direction:column;gap:12px;flex:1;">
+        <div class="banner" id="animBanner">⚠ Possible mode-hop / phase-slip at this current — spectrum shape changed abruptly.</div>
+        <div class="controls">
+          <div class="ctrl-group">
+            <button class="btn" id="stepBack">⏮</button>
+            <button class="btn primary" id="playPause">▶ Play</button>
+            <button class="btn" id="stepFwd">⏭</button>
+          </div>
+          <div class="ctrl-group" style="flex:1;min-width:220px;">
+            <label>Scrub</label>
+            <input type="range" id="animScrub" min="0" max="0" value="0" style="flex:1;">
+          </div>
+          <div class="ctrl-group">
+            <label>Speed</label>
+            <input type="range" id="animSpeed" min="30" max="800" value="180">
+          </div>
+          <div class="anim-label" id="animLabel">—</div>
+          <button class="btn" id="gifBtn">Download GIF</button>
+        </div>
+        <div class="plotbox"><div class="plotdiv" id="animPlot"></div></div>
+      </div>
+    </div>
+
+    <!-- WATERFALL -->
+    <div class="tab-content" id="tab-waterfall">
+      <div class="placeholder" id="ph-waterfall">
+        <h3>No dataset selected</h3>
+        <p>A 2D heatmap of wavelength × current × power — the fastest way to see mode jumps at a glance.</p>
+      </div>
+      <div id="content-waterfall" style="display:none;flex-direction:column;gap:12px;flex:1;">
+        <div class="plotbox"><div class="plotdiv" id="waterfallPlot"></div></div>
+      </div>
+    </div>
+
+    <!-- TRENDS -->
+    <div class="tab-content" id="tab-trends">
+      <div class="placeholder" id="ph-trends">
+        <h3>No dataset selected</h3>
+        <p>Peak wavelength and peak power vs. current, with flagged anomalies marked.</p>
+      </div>
+      <div id="content-trends" style="display:none;flex-direction:column;gap:12px;flex:1;">
+        <div class="plotbox"><div class="plotdiv" id="trendsPlot"></div></div>
+      </div>
+    </div>
+
+    <!-- GAIN CURVE EXTRACTION -->
+    <div class="tab-content" id="tab-gain">
+      <div class="placeholder" id="ph-gain">
+        <h3>No dataset selected</h3>
+        <p>Extract and visualize the net modal gain spectrum and group index from the smallest-current Fabry-Perot spectrum using the Hakki-Paoli method.</p>
+      </div>
+      <div id="content-gain" style="display:none;flex-direction:column;gap:12px;flex:1;">
+        <div class="controls">
+           <div class="ctrl-group">
+            <label>Cavity Length L (mm)</label>
+            <input type="number" id="gainL" step="0.1" value="1.0" style="width:65px;">
+          </div>
+          <div class="ctrl-group">
+            <label>Facet Reflectivity R</label>
+            <input type="number" id="gainR" step="0.0001" value="0.0315" style="width:75px;">
+          </div>
+          <div class="ctrl-group">
+            <label>Effective Index n_g</label>
+            <input type="number" id="gainNg" step="0.05" value="3.40" style="width:55px;">
+          </div>
+          <div class="ctrl-group">
+            <label>Gain Slope dg/dI (cm⁻¹/mA)</label>
+            <input type="number" id="gainDg" step="0.1" value="1.0" style="width:55px;">
+          </div>
+          <div class="ctrl-group">
+            <label>Extraction Method</label>
+            <select id="gainMethod" style="background:#1b202e; color:#e8ecf1; border:1px solid var(--border); border-radius:4px; padding:3px 6px; font-size:12.5px;">
+              <option value="crosscurrent" selected>Cross-Current Fit (Multi-Current)</option>
+              <option value="envelope">Spectrum Envelope (Spontaneous Emission)</option>
+              <option value="cassidy">Cassidy Method (Net Modal Gain)</option>
+              <option value="hakki">Hakki-Paoli Method (Net Modal Gain)</option>
+            </select>
+          </div>
+          <button class="btn primary" id="gainUpdate">Update Plots</button>
+        </div>
+        <div style="display:grid; grid-template-columns:1.2fr 0.8fr; gap:12px; flex:1; min-height:520px;">
+          <div style="display:flex; flex-direction:column; gap:12px;">
+            <div class="plotbox" style="flex:1; min-height:270px;"><div class="plotdiv" id="gainPlot"></div></div>
+            <div class="plotbox" style="flex:1; min-height:200px;"><div class="plotdiv" id="gainParamPlot"></div></div>
+          </div>
+          <div class="card help-card" style="background:var(--panel); border:1px solid var(--border); padding:16px; border-radius:10px; font-size:13.5px; line-height:1.6; color:#e8ecf1; overflow-y:auto;">
+            <h4 style="margin-top:0; color:#22d3ee; border-bottom:1px solid var(--border); padding-bottom:6px; font-size:15px;">Gain Extraction & Deduced Parameters</h4>
+            <p style="margin-top:8px;">
+              Select the preferred method to analyze sub-threshold spectrum gain characteristics:
+            </p>
+            <ul style="padding-left:18px; margin-top:4px; margin-bottom:8px; font-size:12.5px;">
+              <li><b>Spectrum Envelope</b>: Plots the smoothed upper envelope of the emission spectrum. Below threshold, this directly maps to the spontaneous emission profile (proportional to material gain).</li>
+              <li><b>Cassidy Method</b>: Uses the ratio of mode-integrated power to mode-minimum power (<code>r<sub>c</sub> = I<sub>avg</sub> / I<sub>min</sub></code>). Very robust to noise and instrument resolution limit.</li>
+              <li><b>Hakki-Paoli Method</b>: Standard peak-to-valley ratio (<code>g<sub>net</sub> = (1/L) * ln((√r - 1)/(√r + 1))</code>) where <code>r = I<sub>peak</sub> / I<sub>valley</sub></code>.</li>
+            </ul>
+            
+            <h4 style="margin-top:16px; color:#22d3ee; border-bottom:1px solid var(--border); padding-bottom:6px; font-size:15px;">Deduced Laser Parameters</h4>
+            <div style="background:var(--panel2); padding:10px; border-radius:6px; margin:8px 0; font-family:'IBM Plex Mono', monospace; font-size:12.5px; border:1px solid var(--border); display:flex; flex-direction:column; gap:4px;">
+              <div>Differential Gain (dg/dI): <b id="statDiffGain" style="color:#22d3ee;">—</b></div>
+              <div>Transparency Current (I_tr): <b id="statTransparency" style="color:#22d3ee;">—</b></div>
+            </div>
+            <p style="margin-top:8px; font-size:12.5px;">
+              By analyzing the gain spectra across multiple currents (the smallest 5 currents in the sweep), we plot the **Peak Gain vs Current** and apply a linear fit.
+            </p>
+            
+            <h4 style="margin-top:16px; color:#22d3ee; border-bottom:1px solid var(--border); padding-bottom:6px; font-size:15px;">Cavity Length & Mirror Loss</h4>
+            <div style="background:var(--panel2); padding:10px; border-radius:6px; margin:8px 0; font-family:'IBM Plex Mono', monospace; font-size:12.5px; border:1px solid var(--border); display:flex; flex-direction:column; gap:4px;">
+              <div>Mirror Loss (α_m): <b id="statMirrorLoss" style="color:#22d3ee;">—</b></div>
+              <div>Free Spectral Range (FSR): <b id="statFSR" style="color:#22d3ee;">—</b></div>
+              <div>Est. Cavity Length (L_est): <b id="statEstL" style="color:#22d3ee;">—</b></div>
+            </div>
+            <p style="margin-top:8px; font-size:12.5px;">
+              Using the measured Free Spectral Range (FSR, <code>Δλ</code>) and effective index (<code>n_g</code>), the cavity length is estimated as:
+              <code>L_est = λ_center² / (2 * n_g * Δλ)</code>
+            </p>
+            
+            <h4 style="margin-top:16px; color:#22d3ee; border-bottom:1px solid var(--border); padding-bottom:6px; font-size:15px;">Literature</h4>
+            <ul style="padding-left:18px; margin-top:4px; font-size:12px; line-height:1.5;">
+              <li>
+                B. W. Hakki and T. L. Paoli, J. Appl. Phys., 1975. 
+                <a href="https://doi.org/10.1063/1.321696" target="_blank" style="color:#22d3ee; text-decoration:underline;">doi:10.1063/1.321696</a>
+              </li>
+              <li>
+                D. T. Cassidy, J. Appl. Phys., 1984.
+                <a href="https://doi.org/10.1063/1.334186" target="_blank" style="color:#22d3ee; text-decoration:underline;">doi:10.1063/1.334186</a>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   STATE
+========================================================= */
+let chips = {};           // { chipFolderName: { label, files: { filename: parsedDataset }, livRuns: { filename: parsedLiv } } }
+let currentDataset = null;
+let currentChipFolder = null;
+let animDataset = null;
+let animIdx = 0;
+let animPlaying = false;
+let animTimer = null;
+let animSpeed = 180;
+
+/* =========================================================
+   PARSING
+========================================================= */
+function readFileAsText(file){
+  return new Promise((resolve, reject)=>{
+    const r = new FileReader();
+    r.onload = ()=>resolve(r.result);
+    r.onerror = reject;
+    r.readAsText(file);
+  });
+}
+
+function parseSpectrumFile(text, filename){
+  const lines = text.split(/\r?\n/);
+  let metaObj = null;
+  let headerIdx = -1;
+  const searchLimit = Math.min(lines.length, 20);
+  for (let i=0; i<searchLimit; i++){
+    if (!metaObj){
+      const m = lines[i].match(/\{.*\}/);
+      if (m){ try{ metaObj = JSON.parse(m[0]); } catch(e){} }
+    }
+    if (lines[i].toLowerCase().includes('wavelength')){ headerIdx = i; break; }
+  }
+  if (headerIdx === -1) return null; // not a recognizable spectrum file
+
+  const header = lines[headerIdx].split(',');
+  const nSpectra = Math.floor(header.length/2);
+  if (nSpectra < 1) return null;
+
+  let currents = null;
+  if (metaObj && metaObj.spectrum_currents_mA){
+    currents = metaObj.spectrum_currents_mA.split(',').map(s=>parseFloat(s.trim()));
+  }
+  if (!currents || currents.length !== nSpectra){
+    currents = Array.from({length:nSpectra}, (_,i)=>i+1);
+  }
+
+  const wlArr = Array.from({length:nSpectra}, ()=>[]);
+  const pwArr = Array.from({length:nSpectra}, ()=>[]);
+
+  for (let li=headerIdx+1; li<lines.length; li++){
+    const line = lines[li].trim();
+    if (!line) continue;
+    const parts = line.split(',');
+    if (parts.length < nSpectra*2) continue;
+    const vals = new Array(parts.length);
+    let ok = true;
+    for (let k=0;k<parts.length;k++){
+      const v = parseFloat(parts[k]);
+      if (isNaN(v)){ ok=false; break; }
+      vals[k]=v;
+    }
+    if (!ok) continue;
+    if (vals[0] === vals[1]) continue; // garbage sentinel row (e.g. 1001.0,1001.0,...)
+    for (let j=0;j<nSpectra;j++){
+      const wl = vals[2*j], pw = vals[2*j+1];
+      if (pw > -200){
+        wlArr[j].push(wl);
+        pwArr[j].push(pw);
+      }
+    }
+  }
+
+  return { filename, meta: metaObj, currents, wlArr, pwArr, nSpectra };
+}
+
+/* ---- LIV file detection & parsing ---- */
+function detectFileKind(text){
+  const lines = text.split(/\r?\n/);
+  const searchLimit = Math.min(lines.length, 20);
+  for (let i=0; i<searchLimit; i++){
+    const l = lines[i].toLowerCase();
+    if (l.includes('wavelength')) return 'spectrum';
+    if (l.includes('current') && l.includes('voltage')) return 'liv';
+  }
+  return null;
+}
+
+function parseLIVFile(text, filename){
+  const lines = text.split(/\r?\n/);
+  let metaObj = null;
+  let headerIdx = -1;
+  const searchLimit = Math.min(lines.length, 20);
+  for (let i=0; i<searchLimit; i++){
+    if (!metaObj){
+      const m = lines[i].match(/\{.*\}/);
+      if (m){ try{ metaObj = JSON.parse(m[0]); } catch(e){} }
+    }
+    if (lines[i].indexOf('Current(mA)') !== -1 && lines[i].indexOf('Voltage(V)') !== -1){ headerIdx = i; break; }
+  }
+  if (headerIdx === -1) return null;
+
+  const header = lines[headerIdx].split(',').map(s=>s.trim());
+  const iCol = header.findIndex(h=>h.indexOf('Current(mA)')!==-1);
+  const vCol = header.findIndex(h=>h.indexOf('Voltage(V)')!==-1);
+  const pCol = header.findIndex(h=>h.toLowerCase().indexOf('optical power')!==-1);
+  if (iCol===-1 || vCol===-1 || pCol===-1) return null;
+
+  const current = [], voltage = [], power = [];
+  for (let li=headerIdx+1; li<lines.length; li++){
+    const line = lines[li].trim();
+    if (!line) continue;
+    const parts = line.split(',');
+    if (parts.length <= Math.max(iCol,vCol,pCol)) continue;
+    const I = parseFloat(parts[iCol]);
+    let V = parseFloat(parts[vCol]);
+    let P = parseFloat(parts[pCol]);
+    if (isNaN(I)) continue;
+    if (isNaN(V) || Math.abs(V) > 50) V = NaN;      // sentinel/garbage voltage reads (e.g. 9.91e+37)
+    if (isNaN(P) || Math.abs(P) > 1e6) P = NaN;
+    current.push(I); voltage.push(V); power.push(P);
+  }
+  if (!current.length) return null;
+
+  // sort by current, keep original relative order for ties
+  const idxs = current.map((_,i)=>i);
+  idxs.sort((a,b)=>current[a]-current[b]);
+  const sCur = idxs.map(i=>current[i]);
+  const sVolt = idxs.map(i=>voltage[i]);
+  const sPow = idxs.map(i=>power[i]);
+
+  let repeatIdx = metaObj && metaObj.liv_repeat_index ? metaObj.liv_repeat_index : null;
+  let pulseInfo = '';
+  if (metaObj){
+    if (metaObj.current_mode === 'pulsed'){
+      pulseInfo = `pulsed${metaObj.pulse_width_us?(' '+metaObj.pulse_width_us+'us/'+ (metaObj.pulse_delay_us||'?') +'us'):''}`;
+    } else if (metaObj.current_mode){
+      pulseInfo = metaObj.current_mode;
+    }
+  }
+  const runLabel = repeatIdx ? `run ${repeatIdx}` : filename.replace(/\.txt$/i,'');
+
+  return { filename, meta: metaObj, current: sCur, voltage: sVolt, power: sPow, runLabel, pulseInfo };
+}
+
+function median(arr){
+  const a = arr.filter(v=>!isNaN(v)).slice().sort((x,y)=>x-y);
+  if (!a.length) return NaN;
+  const m = Math.floor(a.length/2);
+  return a.length % 2 ? a[m] : (a[m-1]+a[m])/2;
+}
+
+function linInterp(xs, ys, x){
+  const hi0 = xs.length-1;
+  if (x <= xs[0]) return ys[0];
+  if (x >= xs[hi0]) return ys[hi0];
+  let lo=0, hi=hi0;
+  while (hi-lo>1){
+    const mid=(hi+lo)>>1;
+    if (xs[mid] < x) lo=mid; else hi=mid;
+  }
+  const x0=xs[lo], x1=xs[hi], y0=ys[lo], y1=ys[hi];
+  return y0 + (y1-y0)*(x-x0)/((x1-x0)||1);
+}
+
+function computeDerived(parsed){
+  const n = parsed.nSpectra;
+  const idxs = Array.from({length:n}, (_,i)=>i);
+  idxs.sort((a,b)=>parsed.currents[a]-parsed.currents[b]);
+  const sortedCurrents = idxs.map(i=>parsed.currents[i]);
+
+  const sortedWl = [], sortedPw = [];
+  let wlMin=Infinity, wlMax=-Infinity;
+  const peakWl=[], peakPw=[];
+
+  for (const i of idxs){
+    const wl = parsed.wlArr[i], pw = parsed.pwArr[i];
+    const pairs = wl.map((w,k)=>[w, pw[k]]).sort((a,b)=>a[0]-b[0]);
+    const sw=[], sp=[];
+    for (const [w,p] of pairs){
+      if (sw.length && sw[sw.length-1] === w) continue;
+      sw.push(w); sp.push(p);
+    }
+    sortedWl.push(sw); sortedPw.push(sp);
+    if (sw.length){
+      wlMin = Math.min(wlMin, sw[0]);
+      wlMax = Math.max(wlMax, sw[sw.length-1]);
+      let maxP=-Infinity, maxW=sw[0];
+      for (let k=0;k<sp.length;k++){ if (sp[k]>maxP){ maxP=sp[k]; maxW=sw[k]; } }
+      peakWl.push(maxW); peakPw.push(maxP);
+    } else {
+      peakWl.push(NaN); peakPw.push(NaN);
+    }
+  }
+
+  const gridN = 1200;
+  const grid = Array.from({length:gridN}, (_,k)=>wlMin + (wlMax-wlMin)*k/(gridN-1));
+  const powerGrid = sortedWl.map((sw,ii)=>{
+    const sp = sortedPw[ii];
+    if (!sw.length) return grid.map(()=>-95);
+    return grid.map(g=>{
+      if (g < sw[0] || g > sw[sw.length-1]) return -95;
+      return linInterp(sw, sp, g);
+    });
+  });
+
+  const dwl = [];
+  for (let k=1;k<peakWl.length;k++) dwl.push(Math.abs(peakWl[k]-peakWl[k-1]));
+  const medianDwl = median(dwl) || 0.02;
+  const medianP = median(peakPw);
+  const anomalies = [];
+  for (let k=1;k<peakWl.length;k++){
+    const jump = Math.abs(peakWl[k]-peakWl[k-1]);
+    const dip = peakPw[k] < (medianP - 12);
+    if (jump > 6*medianDwl || dip) anomalies.push(k);
+  }
+
+  parsed.order = idxs;
+  parsed.sortedCurrents = sortedCurrents;
+  parsed.sortedWl = sortedWl;
+  parsed.sortedPw = sortedPw;
+  parsed.peakWl = peakWl;
+  parsed.peakPw = peakPw;
+  parsed.wlMin = wlMin;
+  parsed.wlMax = wlMax;
+  parsed.grid = grid;
+  parsed.powerGrid = powerGrid;
+  parsed.anomalies = anomalies;
+}
+
+/* =========================================================
+   FOLDER UPLOAD
+========================================================= */
+const folderInput = document.getElementById('folderInput');
+const statusEl = document.getElementById('statusEl');
+const chipSelectWrap = document.getElementById('chipSelectWrap');
+const chipSelect = document.getElementById('chipSelect');
+const datasetSelectWrap = document.getElementById('datasetSelectWrap');
+const datasetSelect = document.getElementById('datasetSelect');
+
+folderInput.addEventListener('change', async (e)=>{
+  const files = Array.from(e.target.files).filter(f=>f.name.toLowerCase().endsWith('.txt'));
+  if (!files.length){
+    statusEl.textContent = 'No .txt files found in that folder.';
+    return;
+  }
+  statusEl.textContent = `Found ${files.length} .txt file(s), parsing...`;
+  chips = {};
+  let parsedCount=0, livCount=0, skipped=0;
+
+  for (const file of files){
+    let text;
+    try{ text = await readFileAsText(file); } catch(err){ skipped++; continue; }
+    const rel = file.webkitRelativePath || file.name;
+    const parts = rel.replace(/\\/g, '/').split('/');
+    let chipFolder = 'Root';
+    for (let i = parts.length - 2; i >= 0; i--) {
+      if (parts[i].toLowerCase().includes('chip')) {
+        chipFolder = parts[i];
+        break;
+      }
+    }
+    if (chipFolder === 'Root' && parts.length >= 2) {
+      chipFolder = parts[parts.length - 2];
+    }
+    const kind = detectFileKind(text);
+
+    if (kind === 'liv'){
+      const parsedLiv = parseLIVFile(text, file.name);
+      if (!parsedLiv){ skipped++; continue; }
+      parsedLiv.chipFolder = chipFolder;
+      const bar = parsedLiv.meta && parsedLiv.meta.bar_id;
+      const chipNum = parsedLiv.meta && parsedLiv.meta.chip_number;
+      const chipLabel = bar ? (bar + (chipNum ? ('_Chip'+chipNum) : '')) : chipFolder;
+      // Group by the metadata identity (bar_id + chip_number) when available, since
+      // LIV files and spectrum files for the same chip don't always live in the same
+      // subfolder. Fall back to the folder-derived key only when metadata is missing.
+      const groupKey = bar ? chipLabel : chipFolder;
+      if (!chips[groupKey]) chips[groupKey] = { label: chipLabel, files:{}, livRuns:{} };
+      chips[groupKey].livRuns[file.name] = parsedLiv;
+      livCount++;
+      continue;
+    }
+
+    const parsed = parseSpectrumFile(text, file.name);
+    if (!parsed){ skipped++; continue; }
+    parsed.chipFolder = chipFolder;
+    const bar = parsed.meta && parsed.meta.bar_id;
+    const chipNum = parsed.meta && parsed.meta.chip_number;
+    parsed.chipLabel = bar ? (bar + (chipNum ? ('_Chip'+chipNum) : '')) : chipFolder;
+    computeDerived(parsed);
+
+    const groupKey = bar ? parsed.chipLabel : chipFolder;
+    if (!chips[groupKey]) chips[groupKey] = { label: parsed.chipLabel, files:{}, livRuns:{} };
+    chips[groupKey].files[file.name] = parsed;
+    parsedCount++;
+  }
+
+  const nChips = Object.keys(chips).length;
+  statusEl.textContent = `Parsed ${parsedCount} spectrum file(s) and ${livCount} LIV run(s) across ${nChips} chip folder(s)` +
+    (skipped ? `, skipped ${skipped} non-matching file(s).` : '.');
+  renderChipList();
+});
+
+function renderChipList(){
+  const names = Object.keys(chips).sort((a,b)=>a.localeCompare(b, undefined, {numeric:true}));
+  const chipSelectWrap = document.getElementById('chipSelectWrap');
+  const chipSelect = document.getElementById('chipSelect');
+  
+  if (!names.length){
+    if (chipSelectWrap) chipSelectWrap.style.display = 'none';
+    return;
+  }
+  
+  if (chipSelectWrap) chipSelectWrap.style.display = 'block';
+  
+  chipSelect.innerHTML = names.map(name => {
+    const nSpec = Object.keys(chips[name].files || {}).length;
+    const nLiv = Object.keys(chips[name].livRuns || {}).length;
+    const bits = [];
+    if (nSpec) bits.push(`${nSpec} spectrum${nSpec>1?'s':''}`);
+    if (nLiv) bits.push(`${nLiv} LIV run${nLiv>1?'s':''}`);
+    const label = chips[name].label + (bits.length ? `  (${bits.join(', ')})` : '');
+    return `<option value="${name}">${label}</option>`;
+  }).join('');
+  
+  chipSelect.onchange = () => {
+    selectChip(chipSelect.value);
+  };
+  
+  // auto-select first chip
+  if (names.length > 0) {
+    chipSelect.value = names[0];
+    selectChip(names[0]);
+  }
+}
+
+function selectChip(chipFolder){
+  currentChipFolder = chipFolder;
+  const fileNames = Object.keys(chips[chipFolder].files || {});
+
+  if (!fileNames.length){
+    // no spectrum files for this chip — just show LIV data, spectrum tabs stay empty
+    datasetSelectWrap.style.display = 'none';
+    currentDataset = null;
+    document.getElementById('statsPanel').style.display = 'none';
+    ['superimposed','animation','waterfall','trends','gain'].forEach(t=>{
+      document.getElementById('ph-'+t).style.display = (t==='superimposed') ? 'none' : 'block';
+      document.getElementById('content-'+t).style.display = (t==='superimposed') ? 'flex' : 'none';
+    });
+    document.getElementById('supMin').value = '';
+    document.getElementById('supMax').value = '';
+    Plotly.purge('supPlot');
+    document.getElementById('supPlot').innerHTML = '<div class="liv-empty">No spectrum files found in this chip\'s folder.</div>';
+    renderLIV();
+    return;
+  }
+
+  if (fileNames.length > 1){
+    datasetSelectWrap.style.display = 'block';
+    datasetSelect.innerHTML = fileNames.map(f=>`<option value="${f}">${f}</option>`).join('');
+    datasetSelect.onchange = ()=>selectDataset(chipFolder, datasetSelect.value);
+    selectDataset(chipFolder, fileNames[0]);
+  } else {
+    datasetSelectWrap.style.display = 'none';
+    selectDataset(chipFolder, fileNames[0]);
+  }
+  
+  // Always render LIV plot when a chip is selected (for chips with spectrum files too)
+  renderLIV();
+}
+
+function selectDataset(chipFolder, filename){
+  currentChipFolder = chipFolder;
+  currentDataset = chips[chipFolder].files[filename];
+  updateStatsPanel();
+  ['superimposed','animation','waterfall','trends','gain'].forEach(t=>{
+    document.getElementById('ph-'+t).style.display = 'none';
+    document.getElementById('content-'+t).style.display = 'flex';
+  });
+  const activeTab = document.querySelector('.tab.active').dataset.tab;
+  renderTab(activeTab);
+}
+
+function updateStatsPanel(){
+  const d = currentDataset;
+  document.getElementById('statsPanel').style.display = 'block';
+  document.getElementById('statFile').textContent = d.filename;
+  document.getElementById('statCurrents').textContent = d.sortedCurrents.length;
+  document.getElementById('statRange').textContent = `${d.sortedCurrents[0]}–${d.sortedCurrents[d.sortedCurrents.length-1]} mA`;
+  document.getElementById('statTemp').textContent = (d.meta && d.meta.temperature_C) ? d.meta.temperature_C + ' °C' : '—';
+  const tagWrap = document.getElementById('anomalyTags');
+  tagWrap.innerHTML = d.anomalies.length
+    ? d.anomalies.map(i=>`<span class="anomaly-tag">${d.sortedCurrents[i]} mA</span>`).join('')
+    : '<span style="color:var(--muted);font-size:12px;">none detected</span>';
+
+  document.getElementById('supMin').value = d.sortedCurrents[0];
+  document.getElementById('supMax').value = d.sortedCurrents[d.sortedCurrents.length-1];
+}
+
+document.getElementById('csvBtn').addEventListener('click', ()=>{
+  if (!currentDataset) return;
+  const d = currentDataset;
+  let csv = 'current_mA,peak_wavelength_nm,peak_power_dBm,flagged_anomaly\n';
+  d.sortedCurrents.forEach((I,i)=>{
+    csv += `${I},${d.peakWl[i]},${d.peakPw[i]},${d.anomalies.includes(i)?1:0}\n`;
+  });
+  const blob = new Blob([csv], {type:'text/csv'});
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = `${d.chipLabel}_peak_data.csv`;
+  link.click();
+});
+
+/* =========================================================
+   TABS
+========================================================= */
+document.querySelectorAll('.tab').forEach(tab=>{
+  tab.addEventListener('click', ()=>{
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('tab-'+tab.dataset.tab).classList.add('active');
+    if (currentDataset || currentChipFolder) renderTab(tab.dataset.tab);
+    // Always render LIV plot when on superimposed tab
+    if (tab.dataset.tab === 'superimposed') renderLIV();
+  });
+});
+
+function renderTab(tab){
+  if (tab === 'superimposed'){
+    if (currentDataset) renderSuperimposed();
+    renderLIV();
+    return;
+  }
+  if (!currentDataset) return;
+  if (tab === 'animation') renderAnimationBase();
+  else if (tab === 'waterfall') renderWaterfall();
+  else if (tab === 'trends') renderTrends();
+  else if (tab === 'gain') renderGain();
+}
+
+/* =========================================================
+   COLOR MAPPING (cyan -> violet -> amber, encodes current)
+========================================================= */
+function hexToRgb(hex){
+  const v = hex.replace('#','');
+  return [parseInt(v.substr(0,2),16), parseInt(v.substr(2,2),16), parseInt(v.substr(4,2),16)];
+}
+const COLOR_STOPS = [[0,'#22d3ee'],[0.5,'#a78bfa'],[1,'#fb923c']];
+function colorForT(t){
+  t = Math.max(0, Math.min(1, t));
+  let s0=COLOR_STOPS[0], s1=COLOR_STOPS[COLOR_STOPS.length-1];
+  for (let i=0;i<COLOR_STOPS.length-1;i++){
+    if (t>=COLOR_STOPS[i][0] && t<=COLOR_STOPS[i+1][0]){ s0=COLOR_STOPS[i]; s1=COLOR_STOPS[i+1]; break; }
+  }
+  const lt = (t-s0[0])/((s1[0]-s0[0])||1);
+  const c0=hexToRgb(s0[1]), c1=hexToRgb(s1[1]);
+  const r=Math.round(c0[0]+(c1[0]-c0[0])*lt), g=Math.round(c0[1]+(c1[1]-c0[1])*lt), b=Math.round(c0[2]+(c1[2]-c0[2])*lt);
+  return `rgb(${r},${g},${b})`;
+}
+
+function plotConfig(filenameBase){
+  return {
+    responsive:true, displaylogo:false,
+    toImageButtonOptions:{ format:'png', filename:filenameBase, scale:2 }
+  };
+}
+
+/* =========================================================
+   SUPERIMPOSED SPECTRA
+========================================================= */
+document.getElementById('supApply').addEventListener('click', renderSuperimposed);
+document.getElementById('supAll').addEventListener('click', ()=>{
+  document.getElementById('supMin').value = currentDataset.sortedCurrents[0];
+  document.getElementById('supMax').value = currentDataset.sortedCurrents[currentDataset.sortedCurrents.length-1];
+  renderSuperimposed();
+});
+
+function renderSuperimposed(){
+  const d = currentDataset;
+  const minI = parseFloat(document.getElementById('supMin').value);
+  const maxI = parseFloat(document.getElementById('supMax').value);
+  const n = d.sortedCurrents.length;
+  const cMin = d.sortedCurrents[0], cMax = d.sortedCurrents[n-1];
+  const traces = [];
+
+  for (let i=0;i<n;i++){
+    const I = d.sortedCurrents[i];
+    if (I < minI || I > maxI) continue;
+    const t = (I-cMin)/((cMax-cMin)||1);
+    traces.push({
+      x: d.sortedWl[i], y: d.sortedPw[i],
+      mode:'lines', name:`${I} mA`,
+      line:{ color: colorForT(t), width:1 },
+      hovertemplate:`I=${I} mA<br>λ=%{x:.2f} nm<br>P=%{y:.1f} dBm<extra></extra>`,
+      showlegend:true
+    });
+  }
+  traces.push({
+    x:[null], y:[null], mode:'markers',
+    marker:{ colorscale:[[0,'#22d3ee'],[0.5,'#a78bfa'],[1,'#fb923c']], cmin:cMin, cmax:cMax,
+             color:[cMin], showscale:true, colorbar:{ title:'mA', thickness:14, x:1.16 } },
+    showlegend:false, hoverinfo:'skip'
+  });
+
+  const layout = {
+    paper_bgcolor:'#11151d', plot_bgcolor:'#0b0e14', font:{color:'#e8ecf1'},
+    margin:{t:40,l:60,r:150,b:50},
+    xaxis:{ title:'Wavelength (nm)', gridcolor:'#232838' },
+    yaxis:{ title:'Power (dBm)', gridcolor:'#232838' },
+    title:`Superimposed Spectra — ${d.chipLabel}`,
+    legend:{
+      x:1.02, y:1, xanchor:'left', font:{size:9.5, color:'#7c8496'},
+      bgcolor:'rgba(17,21,29,0.6)', bordercolor:'#232838', borderwidth:1,
+      itemclick:'toggle', itemdoubleclick:'toggleothers'
+    }
+  };
+  Plotly.react('supPlot', traces, layout, plotConfig('superimposed_'+d.chipLabel));
+}
+
+/* =========================================================
+   LIV (all runs overlaid, dual axis: power + voltage)
+========================================================= */
+const LIV_COLORS = ['#22d3ee','#a78bfa','#fb923c','#34d399','#f472b6','#f87171','#facc15','#60a5fa','#c084fc','#4ade80'];
+
+function renderLIV(){
+  const livPlotEl = document.getElementById('livPlot');
+  const livRunInfoEl = document.getElementById('livRunInfo');
+
+  // Try to find LIV runs for the currently selected chip folder first
+  let runs = [];
+  const labelToMatch = (currentChipFolder && chips[currentChipFolder]) ? chips[currentChipFolder].label : '';
+
+  if (currentChipFolder && chips[currentChipFolder] && Object.keys(chips[currentChipFolder].livRuns || {}).length > 0) {
+    // Direct match: LIV runs are in the same group key as spectrum files
+    runs = Object.values(chips[currentChipFolder].livRuns);
+  } else if (labelToMatch) {
+    // Fallback: search ALL chip groups for matches by label — this handles cases where
+    // LIV and spectrum metadata don't align, so they were stored under different keys.
+    for (const k of Object.keys(chips)) {
+      const g = chips[k];
+      if ((g.label === labelToMatch || k === currentChipFolder) && g.livRuns && Object.keys(g.livRuns).length > 0) {
+        // Append LIV runs from matching/adjacent groups into the runs array.
+        runs.push(...Object.values(g.livRuns));
+      }
+    }
+  }
+
+  if (!runs.length){
+    Plotly.purge('livPlot');
+    livPlotEl.innerHTML = '<div class="liv-empty">No LIV runs found in this chip\'s folder.</div>';
+    livRunInfoEl.textContent = 'no LIV files';
+    return;
+  }
+  Plotly.purge('livPlot');
+
+  runs.sort((a,b)=> String(a.runLabel).localeCompare(String(b.runLabel), undefined, {numeric:true}));
+  // Find the label for this chip group to display in title
+  let chipLabel = labelToMatch || '';
+  if (!chipLabel && currentChipFolder) chipLabel = chips[currentChipFolder]?.label || '';
+  livRunInfoEl.textContent = `${runs.length} run${runs.length>1?'s':''}` +
+    (runs[0].pulseInfo ? ` · ${runs[0].pulseInfo}` : '');
+
+  const traces = [];
+  runs.forEach((run, i)=>{
+    const c = LIV_COLORS[i % LIV_COLORS.length];
+    const label = run.runLabel || run.filename;
+    traces.push({
+      x: run.current, y: run.power, mode:'lines', name:`${label} · P`,
+      line:{ color:c, width:2 }, yaxis:'y', xaxis:'x',
+      hovertemplate:`I=%{x:.2f} mA<br>P=%{y:.3f} mW<extra>${label}</extra>`
+    });
+    traces.push({
+      x: run.current, y: run.voltage, mode:'lines', name:`${label} · V`,
+      line:{ color:c, width:1.5, dash:'dot' }, yaxis:'y2', xaxis:'x',
+      hovertemplate:`I=%{x:.2f} mA<br>V=%{y:.3f} V<extra>${label}</extra>`
+    });
+  });
+
+  const layout = {
+    paper_bgcolor:'#11151d', plot_bgcolor:'#0b0e14', font:{color:'#e8ecf1'},
+    margin:{t:36,l:60,r:60,b:70},
+    xaxis:{ title:'Current (mA)', gridcolor:'#232838' },
+    yaxis:{ title:'Optical power (mW)', gridcolor:'#232838' },
+    yaxis2:{ title:'Voltage (V)', overlaying:'y', side:'right', gridcolor:'transparent' },
+    legend:{
+      orientation:'h', y:-0.22, x:0.5, xanchor:'center', font:{size:10, color:'#7c8496'},
+      itemclick:'toggle', itemdoubleclick:'toggleothers'
+    },
+    title:`LIV Characteristics — ${chipLabel}`
+  };
+  Plotly.react('livPlot', traces, layout, plotConfig('liv_'+chipLabel))
+    .then(() => console.log('livPlot rendered successfully, innerHTML length:', document.getElementById('livPlot').innerHTML.length))
+    .catch(err => console.error('livPlot rendering failed:', err));
+}
+
+/* =========================================================
+   ANIMATION
+========================================================= */
+const animScrub = document.getElementById('animScrub');
+const animSpeedSlider = document.getElementById('animSpeed');
+const playPauseBtn = document.getElementById('playPause');
+const animLabel = document.getElementById('animLabel');
+const animBanner = document.getElementById('animBanner');
+
+function renderAnimationBase(){
+  animDataset = currentDataset;
+  animIdx = 0;
+  stopAnim();
+  const n = animDataset.sortedCurrents.length;
+  animScrub.min = 0; animScrub.max = n-1; animScrub.value = 0;
+  animSpeed = parseInt(animSpeedSlider.value);
+  drawAnimFrame(0);
+}
+
+function drawAnimFrame(idx){
+  const d = animDataset;
+  const I = d.sortedCurrents[idx];
+  const isAnomaly = d.anomalies.includes(idx);
+  const trace = {
+    x: d.sortedWl[idx], y: d.sortedPw[idx],
+    mode:'lines', fill:'tozeroy',
+    line:{ color: isAnomaly ? '#ff5566' : '#22d3ee', width:2 },
+    fillcolor: isAnomaly ? 'rgba(255,85,102,0.12)' : 'rgba(34,211,238,0.10)',
+    hovertemplate:'λ=%{x:.2f} nm<br>P=%{y:.1f} dBm<extra></extra>'
+  };
+  const layout = {
+    paper_bgcolor:'#11151d', plot_bgcolor:'#0b0e14', font:{color:'#e8ecf1'},
+    margin:{t:50,l:60,r:20,b:50},
+    xaxis:{ title:'Wavelength (nm)', range:[d.wlMin, d.wlMax], gridcolor:'#232838' },
+    yaxis:{ title:'Power (dBm)', range:[-95,-10], gridcolor:'#232838' },
+    title:`I = ${I} mA   |   peak = ${isFinite(d.peakWl[idx])?d.peakWl[idx].toFixed(2):'—'} nm, ${isFinite(d.peakPw[idx])?d.peakPw[idx].toFixed(1):'—'} dBm` +
+           (isAnomaly ? '  ⚠ flagged' : '')
+  };
+  Plotly.react('animPlot', [trace], layout, plotConfig('animation_'+d.chipLabel+'_'+I+'mA'));
+  animScrub.value = idx;
+  animLabel.textContent = `${I} mA  (frame ${idx+1}/${d.sortedCurrents.length})`;
+  animBanner.style.display = isAnomaly ? 'block' : 'none';
+}
+
+function animStep(){
+  animIdx = (animIdx+1) % animDataset.sortedCurrents.length;
+  drawAnimFrame(animIdx);
+}
+function stopAnim(){
+  animPlaying = false;
+  if (animTimer){ clearInterval(animTimer); animTimer=null; }
+  playPauseBtn.textContent = '▶ Play';
+}
+playPauseBtn.addEventListener('click', ()=>{
+  if (!animDataset) return;
+  if (animPlaying){ stopAnim(); return; }
+  animPlaying = true;
+  playPauseBtn.textContent = '⏸ Pause';
+  animTimer = setInterval(animStep, animSpeed);
+});
+document.getElementById('stepFwd').addEventListener('click', ()=>{
+  if (!animDataset) return;
+  stopAnim();
+  animIdx = Math.min(animIdx+1, animDataset.sortedCurrents.length-1);
+  drawAnimFrame(animIdx);
+});
+document.getElementById('stepBack').addEventListener('click', ()=>{
+  if (!animDataset) return;
+  stopAnim();
+  animIdx = Math.max(animIdx-1, 0);
+  drawAnimFrame(animIdx);
+});
+animScrub.addEventListener('input', ()=>{
+  if (!animDataset) return;
+  stopAnim();
+  animIdx = parseInt(animScrub.value);
+  drawAnimFrame(animIdx);
+});
+animSpeedSlider.addEventListener('input', ()=>{
+  animSpeed = parseInt(animSpeedSlider.value);
+  if (animPlaying){
+    clearInterval(animTimer);
+    animTimer = setInterval(animStep, animSpeed);
+  }
+});
+
+function loadImage(src){
+  return new Promise((resolve, reject)=>{
+    const img = new Image();
+    img.onload = ()=>resolve(img);
+    img.onerror = reject;
+    img.src = src;
+  });
+}
+
+document.getElementById('gifBtn').addEventListener('click', async ()=>{
+  if (!animDataset) return;
+  stopAnim();
+  const btn = document.getElementById('gifBtn');
+  const original = btn.textContent;
+  btn.disabled = true;
+
+  try{
+    const gif = new GIF({
+      workers: 2, quality: 10,
+      workerScript: 'https://cdnjs.cloudflare.com/ajax/libs/gif.js/0.2.0/gif.worker.js'
+    });
+    const n = animDataset.sortedCurrents.length;
+    const gd = document.getElementById('animPlot');
+
+    for (let i=0;i<n;i++){
+      drawAnimFrame(i);
+      await new Promise(r=>setTimeout(r, 50));
+      const url = await Plotly.toImage(gd, { format:'png', width:900, height:520 });
+      const img = await loadImage(url);
+      const delay = animDataset.anomalies.includes(i) ? Math.max(animSpeed*2, 300) : animSpeed;
+      gif.addFrame(img, { delay });
+      btn.textContent = `Rendering ${i+1}/${n}...`;
+    }
+
+    gif.on('finished', (blob)=>{
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `${animDataset.chipLabel}_spectrum_animation.gif`;
+      link.click();
+      btn.disabled = false;
+      btn.textContent = original;
+    });
+    gif.render();
+  } catch(err){
+    alert('GIF export failed to load (network/CDN issue). Try again, or use the camera icon on the plot to save individual frames as PNG.');
+    btn.disabled = false;
+    btn.textContent = original;
+  }
+});
+
+/* =========================================================
+   WATERFALL
+========================================================= */
+function renderWaterfall(){
+  const d = currentDataset;
+  const trace = {
+    z: d.powerGrid, x: d.grid, y: d.sortedCurrents,
+    type:'heatmap', colorscale:'Inferno', zmin:-85, zmax:-15,
+    colorbar:{ title:'dBm' }
+  };
+  const shapes = d.anomalies.map(idx=>({
+    type:'line', x0:d.wlMin, x1:d.wlMax,
+    y0:d.sortedCurrents[idx], y1:d.sortedCurrents[idx],
+    line:{ color:'#ff5566', width:1.5, dash:'dot' }
+  }));
+  
+  // Sort anomaly indices by current value for stable staggering
+  const sortedAnom = [...d.anomalies].sort((a,b)=>d.sortedCurrents[a]-d.sortedCurrents[b]);
+  
+  let lastAllocatedY = -999;
+  const annotations = [];
+  for (let i=0; i<sortedAnom.length; i++) {
+    const idx = sortedAnom[i];
+    const yVal = d.sortedCurrents[idx];
+    
+    // Stagger text positions: make sure labels are at least 5.5 mA apart vertically
+    let labelY = yVal;
+    if (labelY < lastAllocatedY + 5.5) {
+      labelY = lastAllocatedY + 5.5;
+    }
+    lastAllocatedY = labelY;
+    
+    // Draw annotation shifted right into margin, with an arrow pointing to the line
+    annotations.push({
+      x: d.wlMax, y: yVal, // point of the arrow on the plot
+      ax: 30, ay: -((labelY - yVal) * 2.5), // offset position in pixels
+      axref: 'pixel', ayref: 'pixel',
+      xanchor: 'left', yanchor: 'middle',
+      text: `${yVal} mA`, showarrow: true,
+      arrowcolor: 'rgba(255, 85, 102, 0.6)', arrowwidth: 1, arrowhead: 0,
+      font: { color: '#ff5566', size: 9.5 }
+    });
+  }
+
+  const layout = {
+    paper_bgcolor:'#11151d', plot_bgcolor:'#0b0e14', font:{color:'#e8ecf1'},
+    margin:{t:40,l:60,r:140,b:50}, // increased right margin to fit labels and arrows
+    xaxis:{ title:'Wavelength (nm)', gridcolor:'#232838' },
+    yaxis:{ title:'Current (mA)', gridcolor:'#232838' },
+    title:`Spectral Map (Waterfall) — ${d.chipLabel}`,
+    shapes, annotations
+  };
+  Plotly.react('waterfallPlot', [trace], layout, plotConfig('waterfall_'+d.chipLabel));
+}
+
+/* =========================================================
+   TRENDS
+========================================================= */
+function renderTrends(){
+  const d = currentDataset;
+  const traceWl = { x:d.sortedCurrents, y:d.peakWl, mode:'lines+markers', name:'Peak λ',
+    line:{color:'#22d3ee'}, marker:{size:5}, xaxis:'x', yaxis:'y' };
+  const traceP = { x:d.sortedCurrents, y:d.peakPw, mode:'lines+markers', name:'Peak power',
+    line:{color:'#fb923c'}, marker:{size:5}, xaxis:'x2', yaxis:'y2' };
+  const anomX = d.anomalies.map(i=>d.sortedCurrents[i]);
+  const anomWlY = d.anomalies.map(i=>d.peakWl[i]);
+  const anomPY = d.anomalies.map(i=>d.peakPw[i]);
+  const anomTraceWl = { x:anomX, y:anomWlY, mode:'markers', marker:{color:'#ff5566', size:10, symbol:'x'},
+    name:'flagged', xaxis:'x', yaxis:'y', showlegend:false };
+  const anomTraceP = { x:anomX, y:anomPY, mode:'markers', marker:{color:'#ff5566', size:10, symbol:'x'},
+    name:'flagged', xaxis:'x2', yaxis:'y2', showlegend:false };
+
+  const layout = {
+    paper_bgcolor:'#11151d', plot_bgcolor:'#0b0e14', font:{color:'#e8ecf1'},
+    grid:{ rows:2, columns:1, pattern:'independent', roworder:'top to bottom' },
+    margin:{t:40,l:60,r:20,b:50},
+    xaxis:{ gridcolor:'#232838', matches:'x2' },
+    yaxis:{ title:'Peak λ (nm)', gridcolor:'#232838' },
+    xaxis2:{ title:'Current (mA)', gridcolor:'#232838' },
+    yaxis2:{ title:'Peak power (dBm)', gridcolor:'#232838' },
+    title:`Peak Wavelength & Power Trends — ${d.chipLabel}`,
+    showlegend:false
+  };
+  Plotly.react('trendsPlot', [traceWl, traceP, anomTraceWl, anomTraceP], layout, plotConfig('trends_'+d.chipLabel));
+}
+
+/* =========================================================
+   GAIN CURVE EXTRACTION (Hakki-Paoli & Group Index)
+========================================================= */
+document.getElementById('gainUpdate').addEventListener('click', renderGain);
+document.getElementById('gainMethod').addEventListener('change', renderGain);
+
+function findPeaksAndValleys(wl, pw) {
+  const peaks = [];
+  const valleys = [];
+  
+  // Apply a moving average window of 3 to smooth out small noise ripples
+  const smoothed = [];
+  for (let i = 0; i < pw.length; i++) {
+    const start = Math.max(0, i - 1);
+    const end = Math.min(pw.length - 1, i + 1);
+    let sum = 0;
+    for (let j = start; j <= end; j++) sum += pw[j];
+    smoothed.push(sum / (end - start + 1));
+  }
+  
+  // Find local maxima and local minima on smoothed spectrum using a 5-point window
+  for (let i = 2; i < smoothed.length - 2; i++) {
+    const val = smoothed[i];
+    if (val > smoothed[i-1] && val > smoothed[i-2] && val > smoothed[i+1] && val > smoothed[i+2]) {
+      peaks.push({ idx: i, wl: wl[i], pw: pw[i] });
+    } else if (val < smoothed[i-1] && val < smoothed[i-2] && val < smoothed[i+1] && val < smoothed[i+2]) {
+      valleys.push({ idx: i, wl: wl[i], pw: pw[i] });
+    }
+  }
+  return { peaks, valleys };
+}
+
+function fitCubic(X, Y) {
+  const n = X.length;
+  if (n < 4) return null;
+  
+  const m = 4; // cubic has 4 coefficients (a, b, c, d)
+  const sumX = new Array(2 * m - 1).fill(0);
+  for (let i = 0; i < 2 * m - 1; i++) {
+    let sum = 0;
+    for (let j = 0; j < n; j++) {
+      sum += Math.pow(X[j], i);
+    }
+    sumX[i] = sum;
+  }
+  
+  const matrix = [];
+  for (let i = 0; i < m; i++) {
+    const row = [];
+    for (let j = 0; j < m; j++) {
+      row.push(sumX[i + j]);
+    }
+    let sum = 0;
+    for (let j = 0; j < n; j++) {
+      sum += Y[j] * Math.pow(X[j], i);
+    }
+    row.push(sum);
+    matrix.push(row);
+  }
+  
+  // Gaussian elimination
+  for (let i = 0; i < m; i++) {
+    let maxEl = Math.abs(matrix[i][i]);
+    let maxRow = i;
+    for (let k = i + 1; k < m; k++) {
+      if (Math.abs(matrix[k][i]) > maxEl) {
+        maxEl = Math.abs(matrix[k][i]);
+        maxRow = k;
+      }
+    }
+    
+    for (let k = i; k < m + 1; k++) {
+      const tmp = matrix[maxRow][k];
+      matrix[maxRow][k] = matrix[i][k];
+      matrix[i][k] = tmp;
+    }
+    
+    if (Math.abs(matrix[i][i]) < 1e-12) return null;
+    
+    for (let k = i + 1; k < m; k++) {
+      const c = -matrix[k][i] / matrix[i][i];
+      for (let j = i; j < m + 1; j++) {
+        if (i === j) {
+          matrix[k][j] = 0;
+        } else {
+          matrix[k][j] += c * matrix[i][j];
+        }
+      }
+    }
+  }
+  
+  const coeff = new Array(m).fill(0);
+  for (let i = m - 1; i >= 0; i--) {
+    coeff[i] = matrix[i][m] / matrix[i][i];
+    for (let k = i - 1; k >= 0; k--) {
+      matrix[k][m] -= matrix[k][i] * coeff[i];
+    }
+  }
+  
+  return xVal => coeff[0] + coeff[1] * xVal + coeff[2] * xVal * xVal + coeff[3] * xVal * xVal * xVal;
+}
+
+function linearRegression(X, Y) {
+  const n = X.length;
+  if (n < 2) return null;
+  let sumX = 0, sumY = 0, sumXY = 0, sumXX = 0;
+  for (let i = 0; i < n; i++) {
+    sumX += X[i];
+    sumY += Y[i];
+    sumXY += X[i] * Y[i];
+    sumXX += X[i] * X[i];
+  }
+  const slope = (n * sumXY - sumX * sumY) / (n * sumXX - sumX * sumX);
+  const intercept = (sumY - slope * sumX) / n;
+  return { slope, intercept };
+}
+
+function renderGain(){
+  const d = currentDataset;
+  if (!d) return;
+
+  const L_mm = parseFloat(document.getElementById('gainL').value) || 1.0;
+  const R = parseFloat(document.getElementById('gainR').value) || 0.0315;
+  const gainNg = parseFloat(document.getElementById('gainNg').value) || 3.40;
+  const gainDg = parseFloat(document.getElementById('gainDg').value) || 1.0;
+  const method = document.getElementById('gainMethod').value || 'crosscurrent';
+  
+  const L_cm = L_mm / 10;
+  
+  const traces = [];
+  const peakGains = [];
+  const paramTraces = [];
+  let paramYTitle = '';
+  let paramPlotTitle = '';
+  let yAxisTitle = '';
+  let plotTitle = '';
+  
+  const nCurr = Math.min(d.sortedCurrents.length, 5);
+  let globalPeaks = null;
+  let firstWl = null;
+  
+  if (method === 'crosscurrent') {
+    // Cross-Current Fitting Method (Multi-current inverse peak power fit)
+    const refWl = d.sortedWl[0];
+    const refPw = d.sortedPw[0];
+    if (!refWl || !refPw || refWl.length < 10) {
+      Plotly.purge('gainPlot');
+      Plotly.purge('gainParamPlot');
+      return;
+    }
+    firstWl = refWl;
+    
+    // Smooth refPw
+    const smoothedRef = [];
+    for (let i = 0; i < refPw.length; i++) {
+      const start = Math.max(0, i - 1);
+      const end = Math.min(refPw.length - 1, i + 1);
+      let sum = 0;
+      for (let j = start; j <= end; j++) sum += refPw[j];
+      smoothedRef.push(sum / (end - start + 1));
+    }
+    
+    const peaks = [];
+    const valleys = [];
+    for (let i = 2; i < smoothedRef.length - 2; i++) {
+      const val = smoothedRef[i];
+      if (val > smoothedRef[i-1] && val > smoothedRef[i-2] && val > smoothedRef[i+1] && val > smoothedRef[i+2]) {
+        peaks.push({ idx: i, wl: refWl[i], pw: refPw[i] });
+      } else if (val < smoothedRef[i-1] && val < smoothedRef[i-2] && val < smoothedRef[i+1] && val < smoothedRef[i+2]) {
+        valleys.push({ idx: i, wl: refWl[i], pw: refPw[i] });
+      }
+    }
+    globalPeaks = peaks;
+    
+    const currents = d.sortedCurrents.slice(0, nCurr);
+    const alpha_m = (1 / L_cm) * Math.log(1 / R);
+    
+    const gainWl = [];
+    const gainVal = [];
+    const ithWl = [];
+    const ithVal = [];
+    
+    for (let i = 0; i < peaks.length; i++) {
+      const p = peaks[i];
+      
+      const powers_lin = [];
+      let valid = true;
+      for (let k = 0; k < nCurr; k++) {
+        const pw_curr = d.sortedPw[k];
+        let maxVal = -Infinity;
+        for (let offset = -1; offset <= 1; offset++) {
+          const idx = p.idx + offset;
+          if (idx >= 0 && idx < pw_curr.length) {
+            if (pw_curr[idx] > maxVal) maxVal = pw_curr[idx];
+          }
+        }
+        if (maxVal === -Infinity) { valid = false; break; }
+        powers_lin.push(Math.pow(10, maxVal / 10));
+      }
+      
+      if (!valid) continue;
+      
+      const Y_lin = powers_lin.map(p => 1.0 / p);
+      const reg = linearRegression(currents, Y_lin);
+      
+      if (reg && reg.slope < 0) {
+        const I_th = -reg.intercept / reg.slope;
+        const g = alpha_m - gainDg * (I_th - currents[0]);
+        
+        if (g > -100) {
+          gainWl.push(p.wl);
+          gainVal.push(g);
+        }
+        if (I_th > 0 && I_th < 500) {
+          ithWl.push(p.wl);
+          ithVal.push(I_th);
+        }
+      }
+    }
+    
+    if (gainWl.length > 0) {
+      traces.push({
+        x: gainWl, y: gainVal, mode: 'markers', name: `extracted g(λ) at ${currents[0]} mA`,
+        marker: { color: '#22d3ee', size: 5 }
+      });
+      
+      if (gainWl.length >= 4) {
+        const fitFn = fitCubic(gainWl, gainVal);
+        if (fitFn) {
+          const fitWl = [];
+          const fitVal = [];
+          const minWl = gainWl[0];
+          const maxWl = gainWl[gainWl.length - 1];
+          for (let i = 0; i <= 100; i++) {
+            const w = minWl + (maxWl - minWl) * (i / 100);
+            fitWl.push(w);
+            fitVal.push(fitFn(w));
+          }
+          traces.push({
+            x: fitWl, y: fitVal, mode: 'lines', name: 'Cubic Fit',
+            line: { color: '#fb923c', width: 2 }
+          });
+        }
+      }
+    }
+    
+    // Plot threshold current vs wavelength in the bottom plot
+    if (ithWl.length > 0) {
+      paramTraces.push({
+        x: ithWl, y: ithVal, mode: 'markers', name: 'Mode Threshold',
+        marker: { color: '#a78bfa', size: 5 }
+      });
+      
+      if (ithWl.length >= 4) {
+        const fitFn = fitCubic(ithWl, ithVal);
+        if (fitFn) {
+          const fitWl = [];
+          const fitVal = [];
+          const minWl = ithWl[0];
+          const maxWl = ithWl[ithWl.length - 1];
+          for (let i = 0; i <= 100; i++) {
+            const w = minWl + (maxWl - minWl) * (i / 100);
+            fitWl.push(w);
+            fitVal.push(fitFn(w));
+          }
+          paramTraces.push({
+            x: fitWl, y: fitVal, mode: 'lines', name: 'Threshold Fit',
+            line: { color: '#fb923c', width: 1.5 }
+          });
+        }
+      }
+    }
+    
+    yAxisTitle = 'Net Modal Gain (cm⁻¹)';
+    plotTitle = `Net Modal Gain (Cross-Current Fit) — I = ${currents[0]} mA`;
+    paramYTitle = 'Threshold Current I_th (mA)';
+    paramPlotTitle = 'Extrapolated Mode Threshold Current vs Wavelength';
+    
+    // Update stats panel
+    const minIth = Math.min(...ithVal);
+    document.getElementById('statDiffGain').textContent = gainDg.toFixed(2) + ' cm⁻¹/mA';
+    document.getElementById('statTransparency').textContent = minIth < 500 ? minIth.toFixed(1) + ' mA (min threshold)' : '—';
+    
+  } else {
+    // Multi-current envelope/HP/Cassidy spectra comparison (traditional)
+    for (let k = 0; k < nCurr; k++) {
+      const wl = d.sortedWl[k];
+      const pw = d.sortedPw[k];
+      const currVal = d.sortedCurrents[k];
+      
+      if (!wl || !pw || wl.length < 10) continue;
+      if (k === 0) firstWl = wl;
+      
+      // 1. Smooth spectrum
+      const smoothed = [];
+      for (let i = 0; i < pw.length; i++) {
+        const start = Math.max(0, i - 1);
+        const end = Math.min(pw.length - 1, i + 1);
+        let sum = 0;
+        for (let j = start; j <= end; j++) sum += pw[j];
+        smoothed.push(sum / (end - start + 1));
+      }
+
+      // 2. Find peaks and valleys
+      const peaks = [];
+      const valleys = [];
+      for (let i = 2; i < smoothed.length - 2; i++) {
+        const val = smoothed[i];
+        if (val > smoothed[i-1] && val > smoothed[i-2] && val > smoothed[i+1] && val > smoothed[i+2]) {
+          peaks.push({ idx: i, wl: wl[i], pw: pw[i] });
+        } else if (val < smoothed[i-1] && val < smoothed[i-2] && val < smoothed[i+1] && val < smoothed[i+2]) {
+          valleys.push({ idx: i, wl: wl[i], pw: pw[i] });
+        }
+      }
+      
+      if (k === 0) globalPeaks = peaks;
+      
+      const gainWl = [];
+      const gainVal = [];
+      
+      if (method === 'envelope') {
+        for (let i = 0; i < peaks.length; i++) {
+          gainWl.push(peaks[i].wl);
+          gainVal.push(peaks[i].pw);
+        }
+      } else if (method === 'cassidy') {
+        const fsrHalf = 4;
+        for (let i = 0; i < peaks.length; i++) {
+          const p = peaks[i];
+          const start = Math.max(0, p.idx - fsrHalf);
+          const end = Math.min(wl.length - 1, p.idx + fsrHalf);
+          
+          let sumLinear = 0;
+          let minLinear = Infinity;
+          for (let j = start; j <= end; j++) {
+            const lin = Math.pow(10, pw[j] / 10);
+            sumLinear += lin;
+            if (lin < minLinear) minLinear = lin;
+          }
+          const avgLinear = sumLinear / (end - start + 1);
+          const rc = avgLinear / (minLinear || 1);
+          
+          if (rc > 1.001) {
+            const gamma = (rc - 1) / (rc + 1);
+            if (gamma > 0 && gamma < 1) {
+              const g_net = (1 / L_cm) * Math.log(gamma / R);
+              gainWl.push(p.wl);
+              gainVal.push(g_net);
+            }
+          }
+        }
+      } else {
+        // Hakki-Paoli
+        for (let i = 0; i < peaks.length; i++) {
+          const p = peaks[i];
+          let vLeft = null;
+          for (let j = valleys.length - 1; j >= 0; j--) {
+            if (valleys[j].idx < p.idx) { vLeft = valleys[j]; break; }
+          }
+          let vRight = null;
+          for (let j = 0; j < valleys.length; j++) {
+            if (valleys[j].idx > p.idx) { vRight = valleys[j]; break; }
+          }
+          
+          if (vLeft && vRight) {
+            const interpVal = vLeft.pw + (vRight.pw - vLeft.pw) * (p.wl - vLeft.wl) / ((vRight.wl - vLeft.wl) || 1);
+            const r_db = p.pw - interpVal;
+            if (r_db > 0.05) {
+              const r = Math.pow(10, r_db / 10);
+              const sqr_r = Math.sqrt(r);
+              if (sqr_r > 1) {
+                const term = (sqr_r - 1) / (sqr_r + 1);
+                const g_net = (1 / L_cm) * Math.log(term / R);
+                gainWl.push(p.wl);
+                gainVal.push(g_net);
+              }
+            }
+          }
+        }
+      }
+      
+      if (gainWl.length > 0) {
+        const maxG = Math.max(...gainVal);
+        peakGains.push({ current: currVal, peakGain: maxG });
+        
+        const colors = ['#22d3ee', '#38bdf8', '#60a5fa', '#818cf8', '#a78bfa'];
+        const color = colors[k % colors.length];
+        
+        traces.push({
+          x: gainWl, y: gainVal, mode: 'markers', name: `${currVal} mA`,
+          marker: { color: color, size: 5 }
+        });
+        
+        if (gainWl.length >= 4) {
+          const fitFn = fitCubic(gainWl, gainVal);
+          if (fitFn) {
+            const fitWl = [];
+            const fitVal = [];
+            const minWl = gainWl[0];
+            const maxWl = gainWl[gainWl.length - 1];
+            for (let i = 0; i <= 100; i++) {
+              const w = minWl + (maxWl - minWl) * (i / 100);
+              fitWl.push(w);
+              fitVal.push(fitFn(w));
+            }
+            traces.push({
+              x: fitWl, y: fitVal, mode: 'lines', name: `${currVal} mA Fit`,
+              line: { color: color, width: 1.5 },
+              showlegend: false
+            });
+          }
+        }
+      }
+    }
+    
+    // Deduced parameter linear regression
+    const X_reg = peakGains.map(p => p.current);
+    const Y_reg = peakGains.map(p => p.peakGain);
+    let slope = 0, intercept = 0;
+    let trCurrent = null;
+    
+    if (X_reg.length >= 2) {
+      const reg = linearRegression(X_reg, Y_reg);
+      if (reg) {
+        slope = reg.slope;
+        intercept = reg.intercept;
+        trCurrent = -intercept / (slope || 1);
+        
+        const minX = Math.min(...X_reg) - 2;
+        const maxX = Math.max(...X_reg) + 2;
+        const fitX = [minX, maxX];
+        const fitY = [slope * minX + intercept, slope * maxX + intercept];
+        
+        paramTraces.push({
+          x: fitX, y: fitY, mode: 'lines', name: 'Linear Fit',
+          line: { color: '#fb923c', width: 2 }
+        });
+      }
+    }
+    
+    paramTraces.push({
+      x: X_reg, y: Y_reg, mode: 'markers', name: 'Peak Gains',
+      marker: { color: '#22d3ee', size: 7 }
+    });
+    
+    yAxisTitle = method === 'envelope' ? 'Relative Intensity (dBm)' : 'Net Modal Gain (cm⁻¹)';
+    plotTitle = method === 'envelope' ? 'Spontaneous Emission Envelopes' : 'Net Modal Gain Spectra';
+    paramYTitle = method === 'envelope' ? 'Peak Intensity (dBm)' : 'Peak Net Gain (cm⁻¹)';
+    paramPlotTitle = 'Peak Gain vs Current';
+    
+    // Format stats panel
+    const unit = method === 'envelope' ? ' dB/mA' : ' cm⁻¹/mA';
+    if (X_reg.length >= 2) {
+      if (slope > 0) {
+        document.getElementById('statDiffGain').textContent = slope.toFixed(3) + unit;
+        if (trCurrent > 0 && trCurrent < X_reg[0]) {
+          document.getElementById('statTransparency').textContent = trCurrent.toFixed(1) + ' mA';
+        } else {
+          document.getElementById('statTransparency').textContent = '— (outside range)';
+        }
+      } else {
+        document.getElementById('statDiffGain').textContent = slope.toFixed(3) + unit + ' (clamped/thermal)';
+        document.getElementById('statTransparency').textContent = '— (clamped above threshold)';
+      }
+    } else {
+      document.getElementById('statDiffGain').textContent = '—';
+      document.getElementById('statTransparency').textContent = '—';
+    }
+  }
+  
+  // Calculate FSR from the first run's peaks
+  let sumDeltaLambda = 0;
+  let deltaCount = 0;
+  if (globalPeaks) {
+    for (let i = 0; i < globalPeaks.length - 1; i++) {
+      const delta_wl = globalPeaks[i+1].wl - globalPeaks[i].wl;
+      if (delta_wl > 0.05 && delta_wl < 1.5) {
+        sumDeltaLambda += delta_wl;
+        deltaCount++;
+      }
+    }
+  }
+  
+  const alpha_m = (1 / L_cm) * Math.log(1 / R);
+  const fsr = deltaCount > 0 ? (sumDeltaLambda / deltaCount) : 0;
+  
+  // Estimate cavity length L_est in mm using effective index n_g and FSR
+  const wl_center = firstWl ? (firstWl[0] + firstWl[firstWl.length - 1]) / 2 : 1275;
+  const L_est_mm = fsr > 0 ? (wl_center * wl_center) / (2 * gainNg * fsr * 1e6) : 0;
+  
+  document.getElementById('statMirrorLoss').textContent = alpha_m.toFixed(1) + ' cm⁻¹';
+  document.getElementById('statFSR').textContent = fsr.toFixed(3) + ' nm';
+  document.getElementById('statEstL').textContent = L_est_mm > 0 ? (L_est_mm * 1000).toFixed(0) + ' µm (' + L_est_mm.toFixed(2) + ' mm)' : '—';
+  
+  // Render Gain Spectra Plot
+  const layoutGain = {
+    paper_bgcolor:'#11151d', plot_bgcolor:'#0b0e14', font:{color:'#e8ecf1'},
+    margin:{t:40,l:60,r:20,b:40},
+    xaxis:{ title:'Wavelength (nm)', gridcolor:'#232838' },
+    yaxis:{ title:yAxisTitle, gridcolor:'#232838' },
+    title:plotTitle,
+    legend:{
+      x:0.98, y:0.98, xanchor:'right', yanchor:'top', font:{size:9, color:'#7c8496'},
+      bgcolor:'rgba(11,14,20,0.8)', bordercolor:'#232838', borderwidth:1
+    }
+  };
+  Plotly.react('gainPlot', traces, layoutGain, plotConfig('gain_curve_'+d.chipLabel));
+  
+  // Render Parameter Plot
+  const layoutParam = {
+    paper_bgcolor:'#11151d', plot_bgcolor:'#0b0e14', font:{color:'#e8ecf1'},
+    margin:{t:40,l:60,r:20,b:40},
+    xaxis:{ title:'Wavelength (nm)' , gridcolor:'#232838' },
+    yaxis:{ title:paramYTitle, gridcolor:'#232838' },
+    title:paramPlotTitle,
+    showlegend: false
+  };
+  Plotly.react('gainParamPlot', paramTraces, layoutParam, plotConfig('gain_vs_current_'+d.chipLabel));
+}
+</script>
+</body>
+</html>
